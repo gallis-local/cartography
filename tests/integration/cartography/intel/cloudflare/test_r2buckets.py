@@ -447,7 +447,7 @@ def test_get_lists_every_jurisdiction():
     # Assert
     assert complete is True
     assert [
-        call.kwargs["jurisdiction"]
+        call.kwargs["cf_r2_jurisdiction"]
         for call in mock_client.r2.buckets.list.call_args_list
     ] == ["default", "eu", "fedramp"]
     assert {(bucket["jurisdiction"], bucket["name"]) for bucket in buckets} == {
