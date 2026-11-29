@@ -76,6 +76,7 @@ Cartography metadata schema, which is attached here to keep it out of the orphan
 - [Opsgenie](../modules/opsgenie/schema.md)
 - [Pagerduty](../modules/pagerduty/schema.md)
 - [Proxmox](../modules/proxmox/schema.md)
+- [Pylon](../modules/pylon/schema.md)
 - [Railway](../modules/railway/schema.md)
 - [Salesforce](../modules/salesforce/schema.md)
 - [Scaleway](../modules/scaleway/schema.md)

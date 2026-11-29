@@ -54,6 +54,7 @@ modules/opsgenie/index
 modules/openvas/index
 modules/pagerduty/index
 modules/proxmox/index
+modules/pylon/index
 modules/railway/index
 modules/salesforce/index
 modules/scaleway/index
