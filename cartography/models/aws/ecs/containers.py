@@ -38,6 +38,10 @@ class ECSContainerNodeProperties(CartographyNodeProperties):
         "architecture_normalized",
         description="Canonicalized architecture value (for example, `amd64`, `arm64`, `arm`, `386`, `unknown`).",
     )
+    os_normalized: PropertyRef = PropertyRef(
+        "os_normalized",
+        description="Operating system of the task (`linux` or `windows`). Read from the task's Fargate platform family, then the container instance's `ecs.os-type` attribute, then the task definition's runtime platform. `null` when none of them reports it. `RESOLVED_IMAGE` uses it with `architecture_normalized` to pick the platform image from a manifest list.",
+    )
     architecture_source: PropertyRef = PropertyRef(
         "architecture_source",
         description="Source for architecture inference (`runtime_api_exact` or `task_definition_hint`).",
@@ -187,6 +191,29 @@ class ECSContainerToGitLabContainerImageRel(CartographyRelSchema):
 
 
 @dataclass(frozen=True)
+class ECSContainerToOCIRegistryImageRelProperties(CartographyRelProperties):
+    lastupdated: PropertyRef = PropertyRef("lastupdated", set_in_kwargs=True)
+
+
+@dataclass(frozen=True)
+class ECSContainerToOCIRegistryImageRel(CartographyRelSchema):
+    """
+    Relationship from AWSECSContainer to OCIRegistryImage.
+    Matches containers to OCI Distribution registry images by runtime digest (imageDigest).
+    """
+
+    target_node_label: str = "OCIRegistryImage"
+    target_node_matcher: TargetNodeMatcher = make_target_node_matcher(
+        {"digest": PropertyRef("imageDigest")}
+    )
+    direction: LinkDirection = LinkDirection.OUTWARD
+    rel_label: str = "HAS_IMAGE"
+    properties: ECSContainerToOCIRegistryImageRelProperties = (
+        ECSContainerToOCIRegistryImageRelProperties()
+    )
+
+
+@dataclass(frozen=True)
 class ECSContainerToGCPArtifactRegistryImageRelProperties(CartographyRelProperties):
     lastupdated: PropertyRef = PropertyRef("lastupdated", set_in_kwargs=True)
 
@@ -249,6 +276,7 @@ class ECSContainerSchema(CartographyNodeSchema):
             ECSContainerToECSTaskWorkloadParentRel(),
             ECSContainerToECRImageRel(),
             ECSContainerToGitLabContainerImageRel(),
+            ECSContainerToOCIRegistryImageRel(),
             ECSContainerToGCPArtifactRegistryImageRel(),
             ECSContainerToGitHubContainerImageRel(),
         ]

@@ -1,57 +1,73 @@
-import inspect
-from unittest.mock import create_autospec
-
+import httpx
 from cloudflare import Cloudflare
-from cloudflare.resources.r2.buckets.buckets import BucketsResource
-from cloudflare.resources.r2.buckets.domains.custom import CustomResource
-from cloudflare.resources.r2.buckets.domains.managed import ManagedResource
 
-import cartography.intel.cloudflare.r2buckets
+from cartography.intel.cloudflare import r2buckets
+from tests.data.cloudflare.r2buckets import CLOUDFLARE_R2_BUCKETS_BY_JURISDICTION
+from tests.data.cloudflare.r2buckets import CLOUDFLARE_R2_CUSTOM_DOMAINS
+from tests.data.cloudflare.r2buckets import CLOUDFLARE_R2_MANAGED_DOMAINS
 
-ACCOUNT_ID = "account-id"
-
-
-def _autospec_client() -> Cloudflare:
-    # The integration tests use a bare MagicMock, which accepts any keyword
-    # argument; autospeccing the SDK resources makes a renamed SDK parameter
-    # fail here instead of at sync time.
-    client = create_autospec(Cloudflare, instance=True)
-    client.r2.buckets = create_autospec(BucketsResource, instance=True)
-    client.r2.buckets.domains.managed = create_autospec(ManagedResource, instance=True)
-    client.r2.buckets.domains.custom = create_autospec(CustomResource, instance=True)
-    return client
+BUCKETS = "/client/v4/accounts/account/r2/buckets"
+DONUTS = f"{BUCKETS}/donut-photos/domains"
+REPORTS = f"{BUCKETS}/nuclear-safety-reports/domains"
 
 
-def test_r2_calls_match_the_sdk_signatures():
-    client = _autospec_client()
-    client.r2.buckets.list.return_value.buckets = []
-    client.r2.buckets.domains.custom.list.return_value.domains = []
+def test_sdk_scopes_every_r2_call_to_its_jurisdiction():
+    # Arrange: keep the real SDK, which renamed its jurisdiction keyword in 5.8.0.
+    # Each response is keyed by path and `cf-r2-jurisdiction` header, so a call
+    # sent without the right header finds no response.
+    responses = {
+        (BUCKETS, "default"): {
+            "buckets": CLOUDFLARE_R2_BUCKETS_BY_JURISDICTION["default"],
+        },
+        (BUCKETS, "eu"): {"buckets": CLOUDFLARE_R2_BUCKETS_BY_JURISDICTION["eu"]},
+        (BUCKETS, "fedramp"): {
+            "buckets": CLOUDFLARE_R2_BUCKETS_BY_JURISDICTION["fedramp"],
+        },
+        (f"{DONUTS}/managed", "default"): CLOUDFLARE_R2_MANAGED_DOMAINS[
+            ("default", "donut-photos")
+        ],
+        (f"{DONUTS}/custom", "default"): {
+            "domains": CLOUDFLARE_R2_CUSTOM_DOMAINS[("default", "donut-photos")],
+        },
+        (f"{REPORTS}/managed", "default"): CLOUDFLARE_R2_MANAGED_DOMAINS[
+            ("default", "nuclear-safety-reports")
+        ],
+        (f"{REPORTS}/custom", "default"): {
+            "domains": CLOUDFLARE_R2_CUSTOM_DOMAINS[
+                ("default", "nuclear-safety-reports")
+            ],
+        },
+        (f"{DONUTS}/managed", "eu"): CLOUDFLARE_R2_MANAGED_DOMAINS[
+            ("eu", "donut-photos")
+        ],
+        (f"{DONUTS}/custom", "eu"): {
+            "domains": CLOUDFLARE_R2_CUSTOM_DOMAINS[("eu", "donut-photos")],
+        },
+    }
+    requests = []
 
-    cartography.intel.cloudflare.r2buckets.get_jurisdiction_buckets(
-        client, ACCOUNT_ID, "eu"
-    )
-    cartography.intel.cloudflare.r2buckets.get_managed_domain(
-        client, ACCOUNT_ID, "bucket", "eu"
-    )
-    cartography.intel.cloudflare.r2buckets.get_custom_domains(
-        client, ACCOUNT_ID, "bucket", "eu"
-    )
+    def handler(request):
+        key = (request.url.path, request.headers.get("cf-r2-jurisdiction"))
+        requests.append(key)
+        return httpx.Response(200, json={"success": True, "result": responses[key]})
 
-    # Autospec raises TypeError on any keyword the SDK does not accept, so
-    # reaching this point already proves the calls bind; also check the
-    # jurisdiction reached the SDK under its current name.
-    for method in (
-        client.r2.buckets.list,
-        client.r2.buckets.domains.managed.list,
-        client.r2.buckets.domains.custom.list,
-    ):
-        assert method.call_args.kwargs["cf_r2_jurisdiction"] == "eu"
+    with Cloudflare(
+        api_token="synthetic",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        max_retries=0,
+    ) as client:
+        # Act
+        buckets, listing_complete = r2buckets.get(client, "account")
+        exposure, exposure_complete = r2buckets.get_exposure(client, buckets, "account")
 
-
-def test_sdk_still_names_the_jurisdiction_cf_r2_jurisdiction():
-    for method in (
-        BucketsResource.list,
-        ManagedResource.list,
-        CustomResource.list,
-    ):
-        assert "cf_r2_jurisdiction" in inspect.signature(method).parameters
+    # Assert: every response was requested once, with its jurisdiction header
+    assert listing_complete is True
+    assert exposure_complete is True
+    assert sorted(requests) == sorted(responses)
+    assert {(bucket["jurisdiction"], bucket["name"]) for bucket in buckets} == {
+        ("default", "donut-photos"),
+        ("default", "nuclear-safety-reports"),
+        ("eu", "donut-photos"),
+    }
+    assert exposure["account/default/donut-photos"]["public"] is True
+    assert exposure["account/eu/donut-photos"]["public"] is False

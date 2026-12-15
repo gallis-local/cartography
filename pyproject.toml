@@ -59,8 +59,12 @@ dependencies = [
     "statsd>=4.0.0",
     "packaging>=26.0.0",
     "packageurl-python>=0.17.0",
+    "azure-mgmt-appcontainers>=5.0.0",
     "azure-mgmt-compute>=38.1.0",
     "azure-mgmt-containerinstance>=10.0.0",
+    # 15.0.0 returns the REST shape from as_dict(), with settings nested under "properties".
+    "azure-mgmt-containerregistry>=15.0.0",
+    "azure-containerregistry>=1.2.0",
     "azure-mgmt-keyvault>=10.0.0",
     "azure-mgmt-resource>=26.0.0,<27",
     # Split out of azure-mgmt-resource in 25.0.0; provides azure.mgmt.resource.subscriptions.
@@ -92,7 +96,7 @@ dependencies = [
     "python-dateutil>=2.9.0",
     "xmltodict>=1.0.0",
     "duo-client>=5.5.0",
-    "cloudflare>=5.8.0,<5.10.0",
+    "cloudflare>=4.1.0,<5.10.0",
     "scaleway>=2.12.0",
     "google-cloud-resource-manager>=1.14.2",
     "google-cloud-asset>=1.0.0",
