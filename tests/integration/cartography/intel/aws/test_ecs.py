@@ -397,9 +397,15 @@ def test_load_ecs_tasks_with_live_redacted_payload(neo4j_session):
         assert check_nodes(
             neo4j_session,
             "AWSECSContainer",
-            ["name", "architecture", "architecture_normalized", "architecture_source"],
+            [
+                "name",
+                "architecture",
+                "architecture_normalized",
+                "architecture_source",
+                "os_normalized",
+            ],
         ) == {
-            ("sublime", "x86_64", "amd64", "runtime_api_exact"),
+            ("sublime", "x86_64", "amd64", "runtime_api_exact", "linux"),
         }
     finally:
         neo4j_session.run("MATCH (n) DETACH DELETE n;")
@@ -466,6 +472,7 @@ def test_ecs_container_architecture_fallback_from_task_definition(neo4j_session)
             "architecture",
             "architecture_normalized",
             "architecture_source",
+            "os_normalized",
         ],
     ) == {
         (
@@ -473,6 +480,7 @@ def test_ecs_container_architecture_fallback_from_task_definition(neo4j_session)
             "X86_64",
             "amd64",
             "task_definition_hint",
+            "linux",
         ),
     }
 
@@ -669,6 +677,19 @@ def test_sync_ecs_comprehensive(
         SET img.lastupdated = $aws_update_tag, img.digest = $ImageDigest
         """,
         ImageDigest="sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        aws_update_tag=TEST_UPDATE_TAG,
+    )
+    # The same image in an OCI registry, and an unrelated one that no container runs.
+    neo4j_session.run(
+        """
+        UNWIND $digests AS digest
+        MERGE (img:OCIRegistryImage {id: 'registry.example.com@' + digest})
+        SET img.digest = digest, img.lastupdated = $aws_update_tag
+        """,
+        digests=[
+            "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        ],
         aws_update_tag=TEST_UPDATE_TAG,
     )
 
@@ -984,6 +1005,21 @@ def test_sync_ecs_comprehensive(
             "sha256:0000000000000000000000000000000000000000000000000000000000000000",
         ),
     }, "ECSContainers to AWSECRImage (HAS_IMAGE)"
+
+    assert check_rels(
+        neo4j_session,
+        "AWSECSContainer",
+        "id",
+        "OCIRegistryImage",
+        "id",
+        "HAS_IMAGE",
+        rel_direction_right=True,
+    ) == {
+        (
+            "arn:aws:ecs:us-east-1:000000000000:container/test_instance/00000000000000000000000000000000/00000000-0000-0000-0000-000000000000",
+            "registry.example.com@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        ),
+    }, "ECSContainers to OCIRegistryImage (HAS_IMAGE)"
 
     # AWSECSService to ECSTasks
     assert check_rels(
