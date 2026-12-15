@@ -106,6 +106,7 @@ Cartography metadata schema, which is attached here to keep it out of the orphan
 - [Ubuntu](../modules/ubuntu/schema.md)
 - [UniFi](../modules/unifi/schema.md)
 - [Vercel](../modules/vercel/schema.md)
+- [Vultr](../modules/vultr/schema.md)
 - [Wiz](../modules/wiz/schema.md)
 - [Workday](../modules/workday/schema.md)
 - [Workos](../modules/workos/schema.md)
