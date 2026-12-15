@@ -84,6 +84,7 @@ modules/trufflehog/index
 modules/ubuntu/index
 modules/unifi/index
 modules/vercel/index
+modules/vultr/index
 modules/wiz/index
 modules/workday/index
 modules/workos/index

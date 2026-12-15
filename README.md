@@ -143,6 +143,7 @@ password options in [the rules docs](https://docs.cartography.dev/usage/rules.ht
 - [Tailscale](https://docs.cartography.dev/modules/tailscale/index.html) - Tailnet, Users, Devices, Groups, Tags, PostureIntegrations, DevicePostures, DevicePostureConditions, device posture compliance relationships
 - [Trivy Scanner](https://docs.cartography.dev/modules/trivy/index.html) - AWS ECR Images
 - [UniFi](https://docs.cartography.dev/modules/unifi/index.html) - Site, Device, Client, WLAN, Port, PortForward, TrafficRule, TrafficRoute, DPIGroup, DPIApp, FirewallPolicy, FirewallZone, Voucher, SystemInfo, Admin
+- [Vultr](https://docs.cartography.dev/modules/vultr/index.html) - Account, Users, Instances, VPCs, Firewall Groups and Rules, Reserved IPs, Block Storage, SSH Keys
 - [Zoom](https://docs.cartography.dev/modules/zoom/index.html) - Accounts, users, plan types, groups, roles, security settings, Marketplace apps, meetings, recordings, and client versions
 
 </details>
