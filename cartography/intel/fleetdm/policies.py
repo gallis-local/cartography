@@ -25,7 +25,23 @@ def sync(
     common_job_parameters: dict[str, Any],
 ) -> None:
     logger.info("Starting FleetDM policies sync")
-    policies = get(api_session, base_url)
+    try:
+        policies = get(api_session, base_url)
+    except requests.HTTPError as e:
+        # Fleet v5 removed the global policies API and answers 410 Gone. Policies
+        # are now team-scoped, which this module does not ingest yet. Skip the
+        # whole step (no load, no cleanup) so one removed endpoint does not abort
+        # the sync and previously-synced policy nodes are not wiped as if Fleet
+        # reported "no policies". Any other status propagates.
+        if getattr(e.response, "status_code", None) != 410:
+            raise
+        logger.warning(
+            "Fleet removed %s (HTTP 410 Gone, Fleet v5+); skipping FleetDM "
+            "policies sync. Policy data will be STALE/ABSENT in the graph until "
+            "team-scoped policies are ingested.",
+            _POLICIES_URL,
+        )
+        return
     transformed = transform(policies)
     load_policies(neo4j_session, transformed, tenant_id, update_tag)
     cleanup(neo4j_session, common_job_parameters)
