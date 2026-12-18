@@ -130,7 +130,12 @@ def _list_policies(
         )
         response.raise_for_status()
         payload = response.json()
-        items = payload.get("policies", []) if isinstance(payload, dict) else payload
+        # Fleet marshals an empty policy list as {"policies": null} (explicit
+        # nil in ListPoliciesResponse.MarshalJSON), so use `or []`, not
+        # `get(..., [])` which would return None for an existing null key.
+        items = (
+            (payload.get("policies") or []) if isinstance(payload, dict) else payload
+        )
         fresh = [p for p in items if p.get("id") not in seen]
         seen.update(p.get("id") for p in items)
         policies.extend(fresh)
